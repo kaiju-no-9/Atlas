@@ -103,6 +103,50 @@ test("action approval is single use and rejecting it cancels the task", async ()
   assert.equal((await controller.approveAction(taskId, expiredToken, true)).state, "Cancelled");
 });
 
+test("approved actions fail closed if the URL or observed page changes before dispatch", async () => {
+  const values = new Map();
+  let currentUrl = observation.url;
+  let dispatches = 0;
+  globalThis.chrome = {
+    tabs: { get: async () => ({ id: 4, url: currentUrl }) },
+    storage: { local: {
+      get: async (key) => typeof key === "string" ? { [key]: values.get(key) } : Object.fromEntries(key.map((item) => [item, values.get(item)])),
+      set: async (entries) => { for (const [key, value] of Object.entries(entries)) values.set(key, value); },
+    } },
+  };
+  const repo = new TaskRepository();
+  const pipeline = { execute: async () => { dispatches += 1; throw new Error("must not dispatch stale approval"); } };
+  const controller = new TaskController(repo, {}, {}, pipeline, new PolicyEngine(), {});
+  const envelope = { protocolVersion: 1, taskId, callId: "33333333-3333-4333-8333-333333333333", tool: "click_element", arguments: { observationId: observation.observationId, elementId: "el_1" }, reason: "Continue the task", expectedOutcome: "The next page section is shown" };
+
+  for (const changed of [
+    { url: "https://example.com/changed", page: observation },
+    { url: observation.url, page: { ...observation, fingerprint: "mutated-page-fingerprint" } },
+  ]) {
+    await repo.saveObservation(observation);
+    const snapshot = await repo.create(taskId, 4, task);
+    snapshot.state = "AwaitingActionApproval";
+    snapshot.lastObservationId = observation.observationId;
+    snapshot.lastObservationFingerprint = observation.fingerprint;
+    snapshot.pendingToolEnvelope = envelope;
+    snapshot.pendingApproval = {
+      approvalToken: "44444444-4444-4444-8444-444444444444", actionKey: "click_element:{}",
+      payloadDigest: await approvalDigest({ taskId, envelope, targetUrl: observation.url, observationFingerprint: observation.fingerprint }),
+      approved: false, actionSummary: "Review click", consequence: "Page data may change.", tier: 2, expiresAt: Date.now() + 30_000,
+    };
+    await chrome.storage.local.set({ [`atlas_agent_task_${taskId}_snapshot`]: snapshot });
+    await controller.approveAction(taskId, snapshot.pendingApproval.approvalToken, true);
+
+    currentUrl = changed.url;
+    if (changed.page.fingerprint !== observation.fingerprint) await repo.saveObservation(changed.page);
+    const result = await controller.tick(taskId);
+    assert.equal(result.state, "Failed");
+    assert.equal(result.error?.code, "APPROVAL_TARGET_CHANGED");
+    assert.equal(dispatches, 0);
+    currentUrl = observation.url;
+  }
+});
+
 test("context packager treats injected DOM as untrusted escaped evidence and strips sensitive values", () => {
   const packager = new ContextPackager();
   const hostile = {
