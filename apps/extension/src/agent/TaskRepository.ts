@@ -3,6 +3,8 @@ import { TaskSpecSchema, type TaskSpec } from "./types.ts";
 import { TaskSnapshotSchema, type TaskSnapshot } from "./states.ts";
 import { WriteQueue } from "../storage/WriteQueue.ts";
 import { ToolResultEnvelopeSchema, type ToolResultEnvelope } from "../tools/protocol.ts";
+import { ResearchRepository } from "../research/ResearchRepository.ts";
+import type { EvidenceAuditTrail, EvidenceLedger, ResearchQualityMetrics } from "./evidence.ts";
 
 const PREFIX = "atlas_agent_task_";
 const snapshotKey = (taskId: string) => `${PREFIX}${taskId}_snapshot`;
@@ -20,6 +22,7 @@ function parseResults(raw: unknown): ToolResultEnvelope[] {
 /** Trusted-context repository for crash-safe controller checkpoints and observations. */
 export class TaskRepository {
   private readonly writes = new WriteQueue();
+  private readonly research = new ResearchRepository();
 
   async create(taskId: string, activeTabId: number, spec: TaskSpec): Promise<TaskSnapshot> {
     const parsedSpec = TaskSpecSchema.parse(spec);
@@ -94,4 +97,14 @@ export class TaskRepository {
     const stored = await chrome.storage.local.get(key);
     return parseResults(stored[key]);
   }
+
+  async getEvidenceLedger(taskId: string): Promise<EvidenceLedger> { return this.research.getLedger(taskId); }
+
+  async getEvidenceAuditTrail(taskId: string): Promise<EvidenceAuditTrail | null> { return this.research.getAuditTrail(taskId); }
+
+  async saveEvidenceLedger(ledger: EvidenceLedger): Promise<EvidenceAuditTrail> { return this.research.saveLedger(ledger); }
+
+  async saveResearchQualityMetrics(metrics: ResearchQualityMetrics): Promise<void> { return this.research.saveQualityMetrics(metrics); }
+
+  async getResearchQualityMetrics(taskId: string): Promise<ResearchQualityMetrics | null> { return this.research.getQualityMetrics(taskId); }
 }

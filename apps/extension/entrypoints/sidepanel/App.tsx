@@ -9,11 +9,12 @@ import { useUiStore } from "./store/useUiStore";
 import { sendMessage } from "../../src/protocol/client";
 import { TaskSpecSchema } from "../../src/agent/types";
 import { TaskSnapshotSchema } from "../../src/agent/states";
+import { EvidenceAuditTrailSchema } from "../../src/agent/evidence";
 
 const ChatListSchema = z.array(z.object({
   task: UiTaskSchema,
 }));
-const AgentTaskSchema = z.object({ snapshot: TaskSnapshotSchema, spec: TaskSpecSchema });
+const AgentTaskSchema = z.object({ snapshot: TaskSnapshotSchema, spec: TaskSpecSchema, evidence: EvidenceAuditTrailSchema.nullable().optional() });
 
 export default function App() {
   const { view, activeTab, task, loading, error, setView, setActiveTab, setTask, setLoading, setError } = useUiStore();

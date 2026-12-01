@@ -43,7 +43,7 @@ export class AgentRuntime implements AgentGateway {
     const snapshot = await this.tasks.getTaskSnapshot(chat.task.taskId);
     if (!snapshot) return null;
     const spec = await this.tasks.getTaskSpec(chat.task.taskId);
-    return { snapshot, spec };
+    return { snapshot, spec, evidence: await this.tasks.getEvidenceAuditTrail(snapshot.taskId) };
   }
 
   async control(action: "run" | "pause" | "resume" | "stop"): Promise<unknown> {
