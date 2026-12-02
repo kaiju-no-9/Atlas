@@ -5,7 +5,7 @@ import type { EvidenceAuditTrail } from "../../../src/agent/evidence";
 import { useEffect, useState } from "react";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 
-type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null } | null; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
+type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null } | null; busy?: boolean; onCaptureSource?: () => void; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
 
 const statusLabel: Record<UiTask["status"], string> = {
   draft: "Ready to run",
@@ -16,7 +16,7 @@ const statusLabel: Record<UiTask["status"], string> = {
   cancelled: "Stopped",
 };
 
-export function TaskTimeline({ task, activeTab, agentTask, onApproveAction, onEditAction, onClarification }: Props) {
+export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource, onApproveAction, onEditAction, onClarification }: Props) {
   const [clarification, setClarification] = useState("");
   const [approvalSeconds, setApprovalSeconds] = useState(0);
   const [editingAction, setEditingAction] = useState(false);
@@ -49,7 +49,7 @@ export function TaskTimeline({ task, activeTab, agentTask, onApproveAction, onEd
 
   return (
     <section className="flex-1 overflow-y-auto px-4 py-5" aria-live="polite">
-      {agentTask && <div className="mb-3 flex justify-end"><button className="button button-secondary text-xs" onClick={() => setEvidenceOpen(true)}>Research evidence ({agentTask.evidence?.sources.length ?? 0})</button></div>}
+      {agentTask && <div className="mb-3 flex justify-end gap-2"><button className="button button-secondary text-xs" disabled={busy} onClick={onCaptureSource}>Record active page</button><button className="button button-secondary text-xs" onClick={() => setEvidenceOpen(true)}>Research evidence ({agentTask.evidence?.sources.length ?? 0})</button></div>}
       {evidenceOpen && <EvidenceDrawer ledger={agentTask?.evidence ?? null} onClose={() => setEvidenceOpen(false)} />}
       <article className="rounded-2xl border border-line bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">

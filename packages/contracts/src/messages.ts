@@ -12,6 +12,7 @@ export const RuntimeMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("GET_TASKS") }),
   z.object({ type: z.literal("GET_AGENT_TASK") }),
+  z.object({ type: z.literal("CAPTURE_RESEARCH_SOURCE") }),
   z.object({
     type: z.literal("SAVE_SETTINGS"),
     settings: z.object({

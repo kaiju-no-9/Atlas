@@ -10,6 +10,7 @@ import { TaskController } from "./controller.ts";
 import { OpenRouterPlanner } from "./OpenRouterPlanner.ts";
 import { OpenRouterProvider } from "./provider.ts";
 import { TERMINAL_STATES, WAITING_STATES } from "./states.ts";
+import { SourceReader } from "../research/sourceReader.ts";
 
 /** Trusted service-worker runtime that assembles the provider, controller, browser tools, and storage. */
 export class AgentRuntime implements AgentGateway {
@@ -44,6 +45,27 @@ export class AgentRuntime implements AgentGateway {
     if (!snapshot) return null;
     const spec = await this.tasks.getTaskSpec(chat.task.taskId);
     return { snapshot, spec, evidence: await this.tasks.getEvidenceAuditTrail(snapshot.taskId) };
+  }
+
+  async captureResearchSource(): Promise<unknown> {
+    const current = await this.latestWithTaskId();
+    if (!current) throw new Error("Start a research task before recording a source.");
+    const tab = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).then((tabs) => tabs[0]);
+    if (tab?.id === undefined) throw new Error("Open a web page before recording it as a source.");
+
+    const page = await new SourceReader().readTabContent(tab.id);
+    const ledger = await this.tasks.getEvidenceLedger(current.snapshot.taskId);
+    const source = ledger.recordSource(page);
+    for (const section of page.sectionsRead.slice(0, 25)) {
+      const excerpt = section.text.trim().slice(0, 300);
+      if (excerpt) ledger.addSnippet(source.sourceId, excerpt, section.locator, section.charOffset);
+    }
+    await this.tasks.saveEvidenceLedger(ledger);
+    return {
+      snapshot: current.snapshot,
+      spec: current.spec,
+      evidence: await this.tasks.getEvidenceAuditTrail(current.snapshot.taskId),
+    };
   }
 
   async control(action: "run" | "pause" | "resume" | "stop"): Promise<unknown> {
