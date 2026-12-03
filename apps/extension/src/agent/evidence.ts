@@ -95,6 +95,10 @@ export class EvidenceLedger {
       const match = this.findSnippet(id);
       if (!match || match.source.taskId !== this.taskId) throw new Error(`Evidence reference is not recorded in this task: ${id}`);
     }
+    for (const id of supportingEvidenceIds) {
+      const match = this.findSnippet(id);
+      if (match?.source.isBlockedOrPartial) throw new Error("Blocked or partial sources cannot support a verified claim.");
+    }
     if (!supportingEvidenceIds.length && !synthesisNote?.trim()) throw new Error("Claims without evidence must be labeled as inference in a synthesis note.");
     const uniqueSupports = [...new Set(supportingEvidenceIds)];
     const detectedConflicts = findNumericEvidenceConflicts(this, uniqueSupports, claimText).flatMap((conflict) => conflict.values.flatMap((item) => item.evidenceIds));
