@@ -23,6 +23,7 @@ export default defineConfig({
     description: "Grounded, verified browser automation under your control.",
     permissions: ["activeTab", "storage", "tabs", "scripting", "alarms"],
     host_permissions: ["https://openrouter.ai/*"],
+    optional_host_permissions: ["https://*/*"],
     action: { default_title: "Open Atlas Side Panel" },
   },
 });
