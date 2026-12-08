@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import type { EvidenceAuditTrail } from "../../../src/agent/evidence";
+import type { EvidenceAuditTrail, ResearchQualityMetrics } from "../../../src/agent/evidence";
+import type { GroundedReport } from "../../../src/research/citationVerifier";
 
-type Props = { ledger: EvidenceAuditTrail | null; onClose: () => void };
+type Props = { ledger: EvidenceAuditTrail | null; report: GroundedReport | null; quality: ResearchQualityMetrics | null; onClose: () => void };
 
-export function EvidenceDrawer({ ledger, onClose }: Props) {
+export function EvidenceDrawer({ ledger, report, quality, onClose }: Props) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKeyDown);
@@ -21,6 +22,25 @@ export function EvidenceDrawer({ ledger, onClose }: Props) {
         <button className="button button-secondary" onClick={onClose}>Close</button>
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {quality && <section className="rounded-xl border border-line bg-white p-4" aria-label="Research quality metrics">
+          <h3 className="text-sm font-semibold">Research quality</h3>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+            <div><dt className="text-muted">Sources visited</dt><dd className="mt-1 font-semibold">{quality.totalSourcesVisited}</dd></div>
+            <div><dt className="text-muted">Evidence excerpts</dt><dd className="mt-1 font-semibold">{quality.totalEvidenceSnippets}</dd></div>
+            <div><dt className="text-muted">Citation grounding</dt><dd className="mt-1 font-semibold">{Math.round(quality.citationGroundingRate * 100)}%</dd></div>
+            <div><dt className="text-muted">Unsupported claims</dt><dd className="mt-1 font-semibold">{Math.round(quality.unsupportedClaimRate * 100)}%</dd></div>
+            <div><dt className="text-muted">Independent domains</dt><dd className="mt-1 font-semibold">{quality.independentDomainsCount}</dd></div>
+            <div><dt className="text-muted">Conflicts detected</dt><dd className="mt-1 font-semibold">{quality.contradictionsDetectedCount}</dd></div>
+            <div><dt className="text-muted">Blocked / partial</dt><dd className="mt-1 font-semibold">{quality.blockedOrPaywalledSourcesCount}</dd></div>
+          </dl>
+        </section>}
+        {report && <section className="rounded-xl border border-line bg-white p-4" aria-label="Grounded research report">
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Research report</h3><span className={`rounded px-2 py-1 text-[10px] font-semibold ${!claims.length ? "bg-slate-100 text-slate-700" : report.verified ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-900"}`}>{!claims.length ? "No findings yet" : report.verified ? "Verified" : "Needs evidence"}</span></div>
+          <p className="mt-1 text-[11px] text-muted">{report.verification.visitedCitations}/{report.verification.totalCitations} citations point to inspected sources.</p>
+          <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-xs leading-5 text-ink">{report.markdown}</pre>
+          {report.verification.unsupportedClaims.length > 0 && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Unsupported claims: {report.verification.unsupportedClaims.join("; ")}</p>}
+          {report.verification.unvisitedCitations.length > 0 && <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Unvisited citations: {report.verification.unvisitedCitations.join(", ")}</p>}
+        </section>}
         {sources.length === 0 && <p className="rounded-xl border border-line bg-white p-4 text-sm text-muted">No inspected sources have been recorded for this task. Search result snippets are not evidence.</p>}
         {sources.map((source) => <article key={source.sourceId} className="rounded-xl border border-line bg-white p-4">
           <div className="flex items-start justify-between gap-2"><h3 className="text-sm font-medium">{source.title}</h3>{source.isBlockedOrPartial && <span className="rounded bg-amber-100 px-2 py-1 text-[10px] font-semibold text-amber-900">Partial / blocked</span>}</div>

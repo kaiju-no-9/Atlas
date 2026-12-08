@@ -1,11 +1,12 @@
 import type { ActiveTabSummary, UiTask } from "@atlas/contracts";
 import type { TaskSpec } from "../../../src/agent/types";
 import type { TaskSnapshot } from "../../../src/agent/states";
-import type { EvidenceAuditTrail } from "../../../src/agent/evidence";
+import type { EvidenceAuditTrail, ResearchQualityMetrics } from "../../../src/agent/evidence";
+import type { GroundedReport } from "../../../src/research/citationVerifier";
 import { useEffect, useState } from "react";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 
-type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null } | null; busy?: boolean; onCaptureSource?: () => void; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
+type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null; report?: GroundedReport | null; quality?: ResearchQualityMetrics | null } | null; busy?: boolean; onCaptureSource?: () => void; onOpenCandidate?: (url: string) => void; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
 
 const statusLabel: Record<UiTask["status"], string> = {
   draft: "Ready to run",
@@ -16,8 +17,9 @@ const statusLabel: Record<UiTask["status"], string> = {
   cancelled: "Stopped",
 };
 
-export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource, onApproveAction, onEditAction, onClarification }: Props) {
+export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource, onOpenCandidate, onApproveAction, onEditAction, onClarification }: Props) {
   const [clarification, setClarification] = useState("");
+  const [candidateUrl, setCandidateUrl] = useState("");
   const [approvalSeconds, setApprovalSeconds] = useState(0);
   const [editingAction, setEditingAction] = useState(false);
   const [actionArgsDraft, setActionArgsDraft] = useState("");
@@ -50,7 +52,12 @@ export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource
   return (
     <section className="flex-1 overflow-y-auto px-4 py-5" aria-live="polite">
       {agentTask && <div className="mb-3 flex justify-end gap-2"><button className="button button-secondary text-xs" disabled={busy} onClick={onCaptureSource}>Record active page</button><button className="button button-secondary text-xs" onClick={() => setEvidenceOpen(true)}>Research evidence ({agentTask.evidence?.sources.length ?? 0})</button></div>}
-      {evidenceOpen && <EvidenceDrawer ledger={agentTask?.evidence ?? null} onClose={() => setEvidenceOpen(false)} />}
+      {evidenceOpen && <EvidenceDrawer ledger={agentTask?.evidence ?? null} report={agentTask?.report ?? null} quality={agentTask?.quality ?? null} onClose={() => setEvidenceOpen(false)} />}
+      {agentTask && ["research", "comparison", "data_extraction"].includes(agentTask.spec.category) && <form className="mb-4 rounded-xl border border-line bg-white p-3" onSubmit={(event) => { event.preventDefault(); if (candidateUrl.trim()) onOpenCandidate?.(candidateUrl.trim()); }}>
+        <label className="text-xs font-semibold" htmlFor="research-candidate-url">Inspect candidate page</label>
+        <div className="mt-2 flex gap-2"><input id="research-candidate-url" type="url" className="field min-w-0 flex-1" value={candidateUrl} onChange={(event) => setCandidateUrl(event.target.value.slice(0, 2048))} maxLength={2048} placeholder="https://example.com/article" required /><button className="button button-primary text-xs" disabled={busy} type="submit">Open & record</button></div>
+        <p className="mt-2 text-[10px] leading-4 text-muted">Atlas requests permission for this site, opens a new tab, and records page text. Search snippets are never evidence.</p>
+      </form>}
       <article className="rounded-2xl border border-line bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <span className="eyebrow">Current task</span>
