@@ -14,14 +14,17 @@ export const RuntimeMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("GET_AGENT_TASK") }),
   z.object({ type: z.literal("CAPTURE_RESEARCH_SOURCE") }),
   z.object({ type: z.literal("OPEN_RESEARCH_CANDIDATE"), url: z.string().url().max(2048) }),
+  z.object({ type: z.literal("SEARCH_RESEARCH_CANDIDATES"), query: z.string().trim().min(2).max(300) }),
   z.object({
     type: z.literal("SAVE_SETTINGS"),
     settings: z.object({
       provider: z.enum(["openrouter", "openai", "anthropic"]),
       apiKey: z.string().max(500),
       model: z.string().trim().min(1).max(200),
+      braveSearchApiKey: z.string().max(500).optional(),
       rememberKey: z.boolean(),
       clearKey: z.boolean(),
+      clearBraveSearchKey: z.boolean().optional(),
     }),
   }),
   z.object({ type: z.literal("START_TASK"), goal: z.string().trim().min(1).max(2000) }),

@@ -13,6 +13,7 @@ import { TERMINAL_STATES, WAITING_STATES } from "./states.ts";
 import { SourceReader } from "../research/sourceReader.ts";
 import { buildGroundedReport } from "../research/citationVerifier.ts";
 import { calculateResearchQualityMetrics } from "./evidence.ts";
+import { BraveSearchAdapter } from "../research/searchAdapter.ts";
 
 /** Trusted service-worker runtime that assembles the provider, controller, browser tools, and storage. */
 export class AgentRuntime implements AgentGateway {
@@ -52,6 +53,12 @@ export class AgentRuntime implements AgentGateway {
     const report = buildGroundedReport(ledger);
     const quality = await this.tasks.getResearchQualityMetrics(snapshot.taskId) ?? await this.saveResearchMetrics(ledger, report, snapshot);
     return { snapshot, spec, evidence, report, quality };
+  }
+
+  async searchResearchCandidates(query: string): Promise<unknown> {
+    const settings = await this.chats.getSettings();
+    if (!settings.braveSearchApiKey) throw new Error("Add a Brave Search API key in Settings to search for research candidates.");
+    return new BraveSearchAdapter(settings.braveSearchApiKey).search({ query, maxResults: 8 });
   }
 
   async captureResearchSource(): Promise<unknown> {

@@ -3,10 +3,11 @@ import type { TaskSpec } from "../../../src/agent/types";
 import type { TaskSnapshot } from "../../../src/agent/states";
 import type { EvidenceAuditTrail, ResearchQualityMetrics } from "../../../src/agent/evidence";
 import type { GroundedReport } from "../../../src/research/citationVerifier";
+import type { SearchCandidate } from "../../../src/research/searchAdapter";
 import { useEffect, useState } from "react";
 import { EvidenceDrawer } from "./EvidenceDrawer";
 
-type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null; report?: GroundedReport | null; quality?: ResearchQualityMetrics | null } | null; busy?: boolean; onCaptureSource?: () => void; onOpenCandidate?: (url: string) => void; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
+type Props = { task: UiTask | null; activeTab: ActiveTabSummary | null; agentTask?: { snapshot: TaskSnapshot; spec: TaskSpec; evidence?: EvidenceAuditTrail | null; report?: GroundedReport | null; quality?: ResearchQualityMetrics | null } | null; busy?: boolean; onCaptureSource?: () => void; onOpenCandidate?: (url: string) => void; onSearchCandidates?: (query: string) => Promise<SearchCandidate[]>; onApproveAction?: (approvalToken: string, approved: boolean) => void; onEditAction?: (approvalToken: string, args: Record<string, unknown>) => void; onClarification?: (answer: string) => void };
 
 const statusLabel: Record<UiTask["status"], string> = {
   draft: "Ready to run",
@@ -17,9 +18,13 @@ const statusLabel: Record<UiTask["status"], string> = {
   cancelled: "Stopped",
 };
 
-export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource, onOpenCandidate, onApproveAction, onEditAction, onClarification }: Props) {
+export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource, onOpenCandidate, onSearchCandidates, onApproveAction, onEditAction, onClarification }: Props) {
   const [clarification, setClarification] = useState("");
   const [candidateUrl, setCandidateUrl] = useState("");
+  const [researchQuery, setResearchQuery] = useState("");
+  const [searchCandidates, setSearchCandidates] = useState<SearchCandidate[]>([]);
+  const [searchError, setSearchError] = useState("");
+  const [searching, setSearching] = useState(false);
   const [approvalSeconds, setApprovalSeconds] = useState(0);
   const [editingAction, setEditingAction] = useState(false);
   const [actionArgsDraft, setActionArgsDraft] = useState("");
@@ -53,6 +58,16 @@ export function TaskTimeline({ task, activeTab, agentTask, busy, onCaptureSource
     <section className="flex-1 overflow-y-auto px-4 py-5" aria-live="polite">
       {agentTask && <div className="mb-3 flex justify-end gap-2"><button className="button button-secondary text-xs" disabled={busy} onClick={onCaptureSource}>Record active page</button><button className="button button-secondary text-xs" onClick={() => setEvidenceOpen(true)}>Research evidence ({agentTask.evidence?.sources.length ?? 0})</button></div>}
       {evidenceOpen && <EvidenceDrawer ledger={agentTask?.evidence ?? null} report={agentTask?.report ?? null} quality={agentTask?.quality ?? null} onClose={() => setEvidenceOpen(false)} />}
+      {agentTask && ["research", "comparison", "data_extraction"].includes(agentTask.spec.category) && <form className="mb-4 rounded-xl border border-line bg-white p-3" onSubmit={async (event) => { event.preventDefault(); setSearching(true); setSearchError(""); try { const results = await onSearchCandidates?.(researchQuery); setSearchCandidates(results ?? []); } catch (cause) { setSearchError(cause instanceof Error ? cause.message : "Search could not be completed."); } finally { setSearching(false); } }}>
+        <label className="text-xs font-semibold" htmlFor="research-search-query">Find candidate sources</label>
+        <div className="mt-2 flex gap-2"><input id="research-search-query" className="field min-w-0 flex-1" value={researchQuery} onChange={(event) => setResearchQuery(event.target.value.slice(0, 300))} maxLength={300} placeholder="Search the web for source pages" required /><button className="button button-primary text-xs" disabled={busy || searching} type="submit">{searching ? "Searching…" : "Search"}</button></div>
+        <p className="mt-2 text-[10px] leading-4 text-muted">Search runs only when you click Search. Results are discovery suggestions; inspect a page before using it as evidence.</p>
+        {searchError && <p className="mt-2 text-xs text-red-700" role="alert">{searchError}</p>}
+        {searchCandidates.length > 0 && <ul className="mt-3 space-y-2">{searchCandidates.map((candidate) => <li className="rounded-lg bg-canvas p-2" key={`${candidate.url}:${candidate.engineRank}`}>
+          <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-medium">{candidate.title}</p><p className="truncate text-[10px] text-muted">{candidate.domain} · rank {candidate.engineRank}</p></div><button className="button button-secondary shrink-0 text-[10px]" type="button" disabled={busy} onClick={() => onOpenCandidate?.(candidate.url)}>Inspect page</button></div>
+          {candidate.snippet && <p className="mt-2 text-[11px] leading-4 text-muted"><span className="font-semibold">Discovery snippet, unverified:</span> {candidate.snippet}</p>}
+        </li>)}</ul>}
+      </form>}
       {agentTask && ["research", "comparison", "data_extraction"].includes(agentTask.spec.category) && <form className="mb-4 rounded-xl border border-line bg-white p-3" onSubmit={(event) => { event.preventDefault(); if (candidateUrl.trim()) onOpenCandidate?.(candidateUrl.trim()); }}>
         <label className="text-xs font-semibold" htmlFor="research-candidate-url">Inspect candidate page</label>
         <div className="mt-2 flex gap-2"><input id="research-candidate-url" type="url" className="field min-w-0 flex-1" value={candidateUrl} onChange={(event) => setCandidateUrl(event.target.value.slice(0, 2048))} maxLength={2048} placeholder="https://example.com/article" required /><button className="button button-primary text-xs" disabled={busy} type="submit">Open & record</button></div>

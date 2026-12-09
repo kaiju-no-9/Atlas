@@ -7,6 +7,7 @@ import { logger } from "../shared/logger.ts";
 export interface AgentGateway {
   start(taskId: string, goal: string): Promise<void>;
   latest(): Promise<unknown>;
+  searchResearchCandidates(query: string): Promise<unknown>;
   captureResearchSource(): Promise<unknown>;
   openResearchCandidate(url: string): Promise<unknown>;
   control(action: "run" | "pause" | "resume" | "stop"): Promise<unknown>;
@@ -51,6 +52,7 @@ export class MessageRouter {
           model: settings.model,
           rememberKey: settings.rememberKey,
           hasApiKey: settings.apiKey.length > 0,
+          hasBraveSearchApiKey: settings.braveSearchApiKey.length > 0,
         };
       }
       case "TEST_PROVIDER_CONNECTION": {
@@ -63,7 +65,7 @@ export class MessageRouter {
       }
       case "SAVE_SETTINGS": {
         const settings = await this.storage.saveSettings(message.settings);
-        return { provider: settings.provider, model: settings.model, rememberKey: settings.rememberKey, hasApiKey: !!settings.apiKey };
+        return { provider: settings.provider, model: settings.model, rememberKey: settings.rememberKey, hasApiKey: !!settings.apiKey, hasBraveSearchApiKey: !!settings.braveSearchApiKey };
       }
       case "START_TASK": {
         const record = await this.storage.createTask(message.goal);
@@ -74,6 +76,9 @@ export class MessageRouter {
         return this.storage.getRecentChats();
       case "GET_AGENT_TASK":
         return this.agent?.latest() ?? null;
+      case "SEARCH_RESEARCH_CANDIDATES":
+        if (!this.agent) throw new Error("Research search is unavailable.");
+        return this.agent.searchResearchCandidates(message.query);
       case "CAPTURE_RESEARCH_SOURCE":
         if (!this.agent) throw new Error("Research source capture is unavailable.");
         return this.agent.captureResearchSource();
