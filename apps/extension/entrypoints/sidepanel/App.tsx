@@ -10,6 +10,7 @@ import { sendMessage } from "../../src/protocol/client";
 import { TaskSpecSchema } from "../../src/agent/types";
 import { TaskSnapshotSchema } from "../../src/agent/states";
 import { EvidenceAuditTrailSchema, ResearchQualityMetricsSchema } from "../../src/agent/evidence";
+import { SearchCandidateSchema } from "../../src/research/searchAdapter";
 
 const ChatListSchema = z.array(z.object({
   task: UiTaskSchema,
@@ -134,6 +135,19 @@ export default function App() {
     }
   };
 
+  const searchResearchCandidates = async (query: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const granted = await chrome.permissions.request({ origins: ["https://api.search.brave.com/*"] });
+      if (!granted) throw new Error("Brave Search access was not granted, so Atlas did not send the query.");
+      const raw = await sendMessage({ type: "SEARCH_RESEARCH_CANDIDATES", query });
+      return z.array(SearchCandidateSchema).max(8).parse(raw);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <main className="flex h-screen min-h-[520px] flex-col bg-canvas text-ink">
       <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3">
@@ -149,7 +163,7 @@ export default function App() {
 
       {view === "settings" ? <SettingsView onBack={() => setView("chat")} /> : <>
         {error && <div className="mx-4 mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</div>}
-        {loading ? <div className="flex flex-1 items-center justify-center text-sm text-muted" role="status">Loading current page…</div> : <TaskTimeline task={task} activeTab={activeTab} agentTask={agentTask} busy={busy} onCaptureSource={() => void captureResearchSource()} onOpenCandidate={(url) => void openResearchCandidate(url)} onApproveAction={(approvalToken, approved) => void sendMessage({ type: "APPROVE_AGENT_ACTION", approvalToken, approved }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Approval could not be applied."))} onEditAction={(approvalToken, args) => void sendMessage({ type: "EDIT_AGENT_ACTION", approvalToken, arguments: args }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Edited action could not be reviewed."))} onClarification={(answer) => void sendMessage({ type: "PROVIDE_AGENT_CLARIFICATION", answer }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Clarification could not be applied."))} />}
+        {loading ? <div className="flex flex-1 items-center justify-center text-sm text-muted" role="status">Loading current page…</div> : <TaskTimeline task={task} activeTab={activeTab} agentTask={agentTask} busy={busy} onCaptureSource={() => void captureResearchSource()} onOpenCandidate={(url) => void openResearchCandidate(url)} onSearchCandidates={searchResearchCandidates} onApproveAction={(approvalToken, approved) => void sendMessage({ type: "APPROVE_AGENT_ACTION", approvalToken, approved }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Approval could not be applied."))} onEditAction={(approvalToken, args) => void sendMessage({ type: "EDIT_AGENT_ACTION", approvalToken, arguments: args }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Edited action could not be reviewed."))} onClarification={(answer) => void sendMessage({ type: "PROVIDE_AGENT_CLARIFICATION", answer }).then(refresh).catch((cause) => setError(cause instanceof Error ? cause.message : "Clarification could not be applied."))} />}
         <TaskControls task={task} busy={busy} onControl={(action) => void controlTask(action)} />
         <ChatComposer busy={busy} onSubmit={startTask} />
       </>}

@@ -44,17 +44,19 @@ export class StorageRepository {
       model: "openai/gpt-4o-mini",
       rememberKey: false,
       apiKey: "",
+      braveSearchApiKey: "",
       updatedAt: new Date().toISOString(),
     };
   }
 
-  async saveSettings(input: Omit<SettingsRecord, "schemaVersion" | "updatedAt"> & { clearKey: boolean }): Promise<SettingsRecord> {
+  async saveSettings(input: Omit<SettingsRecord, "schemaVersion" | "updatedAt" | "braveSearchApiKey"> & { braveSearchApiKey?: string; clearKey: boolean; clearBraveSearchKey?: boolean }): Promise<SettingsRecord> {
     await this.initialize();
     return this.writes.run(SETTINGS_KEY, async () => {
       const current = await this.getSettings();
       const record = SettingsSchema.parse({
         ...input,
         apiKey: input.clearKey ? "" : input.apiKey.trim() || current.apiKey,
+        braveSearchApiKey: input.clearBraveSearchKey ? "" : input.braveSearchApiKey?.trim() || current.braveSearchApiKey,
         schemaVersion: 1,
         updatedAt: new Date().toISOString(),
       });

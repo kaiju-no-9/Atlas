@@ -6,6 +6,7 @@ export const SettingsSchema = z.object({
   model: z.string().min(1).max(200),
   rememberKey: z.boolean(),
   apiKey: z.string().max(500),
+  braveSearchApiKey: z.string().max(500).default(""),
   updatedAt: z.string().datetime(),
 });
 export type SettingsRecord = z.infer<typeof SettingsSchema>;
