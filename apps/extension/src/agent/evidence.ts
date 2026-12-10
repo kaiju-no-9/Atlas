@@ -88,7 +88,7 @@ export class EvidenceLedger {
     return clone(snippet);
   }
 
-  registerClaim(claimText: string, supportingEvidenceIds: string[], contradictingEvidenceIds: string[] = [], synthesisNote?: string): ClaimRecord {
+  registerClaim(claimText: string, supportingEvidenceIds: string[], contradictingEvidenceIds: string[] = [], synthesisNote?: string, isDirectQuote = false): ClaimRecord {
     if (this.claims.size >= 200) throw new Error("The evidence ledger has reached its 200 claim limit.");
     const references = [...supportingEvidenceIds, ...contradictingEvidenceIds];
     for (const id of references) {
@@ -107,7 +107,7 @@ export class EvidenceLedger {
       claimId: crypto.randomUUID(), taskId: this.taskId, claimText,
       supportingEvidenceIds: uniqueSupports, contradictingEvidenceIds: uniqueConflicts,
       confidenceScore: uniqueConflicts.length ? 0.5 : uniqueSupports.length ? 0.95 : 0.3,
-      isDirectQuote: false, ...(synthesisNote ? { synthesisNote } : {}),
+      isDirectQuote, ...(synthesisNote ? { synthesisNote } : {}),
     });
     this.claims.set(claim.claimId, claim);
     return clone(claim);
@@ -144,6 +144,51 @@ export class EvidenceLedger {
     }
     return ledger;
   }
+}
+
+/** Adds exact excerpt claims and conservative cross-domain numeric discrepancy claims. */
+export function synthesizeEvidenceClaims(ledger: EvidenceLedger): ClaimRecord[] {
+  const created: ClaimRecord[] = [];
+  const sources = ledger.getAllSources().filter((source) => !source.isBlockedOrPartial);
+  const snippets = sources.flatMap((source) => source.evidence.map((snippet) => ({ source, snippet })));
+  const referenced = new Set(ledger.getAllClaims().flatMap((claim) => claim.supportingEvidenceIds));
+
+  for (const { source, snippet } of snippets) {
+    if (ledger.getAllClaims().length >= 200) break;
+    if (referenced.has(snippet.evidenceId) || /\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(snippet.quoteOrSummary)) continue;
+    created.push(ledger.registerClaim(snippet.quoteOrSummary, [snippet.evidenceId], [], "Exact excerpt recorded from an inspected page.", true));
+  }
+
+  const existingPairs = new Set(ledger.getAllClaims()
+    .filter((claim) => claim.synthesisNote?.startsWith("Automated cross-source numeric comparison"))
+    .flatMap((claim) => claim.contradictingEvidenceIds.map((id) => pairKey(claim.supportingEvidenceIds[0] ?? "", id))));
+  for (let leftIndex = 0; leftIndex < snippets.length && ledger.getAllClaims().length < 200; leftIndex += 1) {
+    const left = snippets[leftIndex];
+    if (!left) continue;
+    for (let rightIndex = leftIndex + 1; rightIndex < snippets.length && ledger.getAllClaims().length < 200; rightIndex += 1) {
+      const right = snippets[rightIndex];
+      if (!right || left.source.sourceId === right.source.sourceId || domainOf(left.source.url) === domainOf(right.source.url)) continue;
+      const commonTerms = [...claimTerms(left.snippet.quoteOrSummary)].filter((term) => claimTerms(right.snippet.quoteOrSummary).has(term));
+      if (commonTerms.length < 2) continue;
+      const differences = numericTokens(left.snippet.quoteOrSummary).flatMap((leftToken) =>
+        numericTokens(right.snippet.quoteOrSummary)
+          .filter((rightToken) => leftToken.unit !== "number" && rightToken.unit === leftToken.unit && rightToken.value !== leftToken.value)
+          .map((rightToken) => ({ leftToken, rightToken })),
+      );
+      for (const difference of differences) {
+        const key = pairKey(left.snippet.evidenceId, right.snippet.evidenceId);
+        if (existingPairs.has(key) || ledger.getAllClaims().length >= 200) continue;
+        const topic = commonTerms.slice(0, 3).join(" ");
+        created.push(ledger.registerClaim(
+          `Potentially conflicting ${difference.leftToken.unit} reports for ${topic}: ${difference.leftToken.value} vs ${difference.rightToken.value}.`,
+          [left.snippet.evidenceId], [right.snippet.evidenceId],
+          "Automated cross-source numeric comparison; source methods or conditions may differ.",
+        ));
+        existingPairs.add(key);
+      }
+    }
+  }
+  return created;
 }
 
 /** Flags different numeric values found in separate domains for excerpts relevant to one claim. */
@@ -197,6 +242,13 @@ function isSafePageUrl(raw: string): boolean {
 }
 
 function clone<T>(input: T): T { return structuredClone(input); }
+
+function claimTerms(text: string): Set<string> {
+  return new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3 && !commonClaimWord(term) && !/^\d+$/.test(term)));
+}
+
+function domainOf(rawUrl: string): string { return new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, ""); }
+function pairKey(left: string, right: string): string { return [left, right].sort().join(":"); }
 
 function numericTokens(text: string): Array<{ value: number; unit: string }> {
   const pattern = /(?:(\$|€|£)\s*)?\b(\d[\d,]*(?:\.\d+)?)\s*(%|hours?|hrs?|h|minutes?|mins?|min|days?|weeks?|years?|months?|gb|mb|kg|g|wh|mah|mm|cm|inches|inch)?\b/gi;

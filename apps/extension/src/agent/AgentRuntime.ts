@@ -12,7 +12,7 @@ import { OpenRouterProvider } from "./provider.ts";
 import { TERMINAL_STATES, WAITING_STATES } from "./states.ts";
 import { SourceReader } from "../research/sourceReader.ts";
 import { buildGroundedReport } from "../research/citationVerifier.ts";
-import { calculateResearchQualityMetrics } from "./evidence.ts";
+import { calculateResearchQualityMetrics, synthesizeEvidenceClaims } from "./evidence.ts";
 import { BraveSearchAdapter } from "../research/searchAdapter.ts";
 
 /** Trusted service-worker runtime that assembles the provider, controller, browser tools, and storage. */
@@ -106,6 +106,7 @@ export class AgentRuntime implements AgentGateway {
       const excerpt = section.text.trim().slice(0, 300);
       if (excerpt) ledger.addSnippet(source.sourceId, excerpt, section.locator, section.charOffset);
     }
+    synthesizeEvidenceClaims(ledger);
     await this.tasks.saveEvidenceLedger(ledger);
     const evidence = await this.tasks.getEvidenceAuditTrail(current.snapshot.taskId);
     const report = buildGroundedReport(ledger);
