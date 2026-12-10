@@ -86,8 +86,9 @@ function renderClaim(claim: ClaimRecord, sources: Map<string, EvidenceRecord>): 
     .map((id) => findSourceBySnippet(id, sources)).filter((source): source is EvidenceRecord => source !== null);
   const citations = sourceRefs.map((source) => `[${safeLabel(source.title)}](${source.url})`).join(" ");
   if (!claim.supportingEvidenceIds.length) return `- [Inference / Synthesis] ${claim.claimText}${citations ? ` ${citations}` : ""}`;
-  if (claim.contradictingEvidenceIds.length) return `- **Conflicting evidence:** ${claim.claimText}${citations ? ` ${citations}` : ""}`;
-  return `- ${claim.claimText}${citations ? ` ${citations}` : ""}`;
+  const text = claim.isDirectQuote ? `“${claim.claimText}”` : claim.claimText;
+  if (claim.contradictingEvidenceIds.length) return `- **Conflicting evidence:** ${text}${citations ? ` ${citations}` : ""}`;
+  return `- ${text}${citations ? ` ${citations}` : ""}`;
 }
 
 function findSourceBySnippet(evidenceId: string, sources: Map<string, EvidenceRecord>): EvidenceRecord | null {
