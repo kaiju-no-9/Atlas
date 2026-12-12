@@ -22,7 +22,7 @@ test("compiler bounds the task to active origin and never opts into provider dis
   assert.deepEqual(spec.allowedOrigins, ["https://example.com"]);
   assert.equal(spec.dataExposure.containsPII, true);
   assert.equal(spec.dataExposure.discloseToProvider, false);
-  assert.equal(spec.budgets.maxTabs, 1);
+  assert.equal(spec.budgets.maxTabs, 5);
   assert.ok(spec.allowedTools.includes("finish_task"));
 });
 

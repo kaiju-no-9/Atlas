@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BraveSearchAdapter, SearchProviderError, scoreCandidate } from "../src/research/searchAdapter.ts";
 import { SourceReader, SourceReaderError } from "../src/research/sourceReader.ts";
-import { EvidenceLedger, calculateResearchQualityMetrics, findNumericEvidenceConflicts } from "../src/agent/evidence.ts";
+import { EvidenceLedger, calculateResearchQualityMetrics, findNumericEvidenceConflicts, synthesizeEvidenceClaims } from "../src/agent/evidence.ts";
 import { CitationVerifier, buildGroundedReport } from "../src/research/citationVerifier.ts";
 import { ResearchRepository } from "../src/research/ResearchRepository.ts";
 
@@ -126,6 +126,28 @@ test("numeric differences across independent source domains are retained as conf
   const claim = ledger.registerClaim("Battery life varied across reviews.", [one.evidenceId, two.evidenceId]);
   assert.deepEqual(new Set(claim.contradictingEvidenceIds), new Set([one.evidenceId, two.evidenceId]));
   assert.equal(claim.confidenceScore, 0.5);
+});
+
+test("claim synthesis cites exact inspected excerpts, flags cross-domain values, skips blocked pages, and is idempotent", () => {
+  const ledger = new EvidenceLedger(taskId);
+  const first = ledger.recordSource(page({ url: "https://review-a.example/report" }));
+  const second = ledger.recordSource(page({ url: "https://review-b.example/report" }));
+  const blocked = ledger.recordSource(page({ url: "https://review-c.example/report", blocked: true }));
+  const firstSnippet = ledger.addSnippet(first.sourceId, "Battery runtime measured 12 hours under browsing.", "Performance > p 1");
+  const secondSnippet = ledger.addSnippet(second.sourceId, "Battery runtime measured 8.5 hours under browsing.", "Performance > p 1");
+  ledger.addSnippet(blocked.sourceId, "Battery runtime measured 20 hours under browsing.", "Performance > p 1");
+
+  const created = synthesizeEvidenceClaims(ledger);
+  assert.equal(created.filter((claim) => claim.isDirectQuote).length, 2);
+  const conflict = created.find((claim) => claim.contradictingEvidenceIds.length > 0);
+  assert.ok(conflict);
+  assert.deepEqual(conflict.supportingEvidenceIds, [firstSnippet.evidenceId]);
+  assert.deepEqual(conflict.contradictingEvidenceIds, [secondSnippet.evidenceId]);
+  assert.equal(synthesizeEvidenceClaims(ledger).length, 0);
+  const report = buildGroundedReport(ledger);
+  assert.equal(report.verified, true);
+  assert.match(report.markdown, /Conflicting evidence/);
+  assert.match(report.markdown, /blocked or partial/);
 });
 
 test("research repository preserves existing sources, snippets and claims as append-only records", async () => {

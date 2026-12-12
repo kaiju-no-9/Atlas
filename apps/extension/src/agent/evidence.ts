@@ -40,6 +40,7 @@ export const ResearchQualityMetricsSchema = z.object({
   totalEvidenceSnippets: z.number().int().nonnegative(), citationGroundingRate: z.number().min(0).max(1),
   unsupportedClaimRate: z.number().min(0).max(1), contradictionsDetectedCount: z.number().int().nonnegative(),
   blockedOrPaywalledSourcesCount: z.number().int().nonnegative(), independentDomainsCount: z.number().int().nonnegative(),
+  oldestSourceAgeDays: z.number().nonnegative().default(0),
   durationMs: z.number().nonnegative(), totalTokensUsed: z.number().int().nonnegative(), estimatedCostUsd: z.number().nonnegative(),
 }).strict();
 
@@ -225,13 +226,15 @@ export function calculateResearchQualityMetrics(input: {
   const unsupported = trail.claims.filter((claim) => claim.supportingEvidenceIds.length === 0);
   const conflicts = trail.claims.filter((claim) => claim.contradictingEvidenceIds.length > 0);
   const claimsRate = trail.claims.length ? unsupported.length / trail.claims.length : 0;
+  const oldestSourceAgeDays = trail.sources.reduce((oldest, source) =>
+    Math.max(oldest, Math.max(0, (Date.now() - Date.parse(source.retrievedAt)) / 86_400_000)), 0);
   return ResearchQualityMetricsSchema.parse({
     taskId: trail.taskId, totalSourcesVisited: trail.sources.length,
     totalEvidenceSnippets: trail.sources.reduce((total, source) => total + source.evidence.length, 0),
     citationGroundingRate: input.citationGroundingRate, unsupportedClaimRate: claimsRate,
     contradictionsDetectedCount: conflicts.length,
     blockedOrPaywalledSourcesCount: trail.sources.filter((source) => source.isBlockedOrPartial).length,
-    independentDomainsCount: sourceDomains.size, durationMs: input.durationMs,
+    independentDomainsCount: sourceDomains.size, oldestSourceAgeDays, durationMs: input.durationMs,
     totalTokensUsed: input.totalTokensUsed, estimatedCostUsd: input.estimatedCostUsd,
   });
 }

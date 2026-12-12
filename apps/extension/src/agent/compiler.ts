@@ -49,6 +49,7 @@ export class TaskCompiler {
       ...(step.targetDomain ? { targetDomain: step.targetDomain } : {}),
       requiresApproval: step.requiresApproval || isConsequential(step.description),
     }));
+    const maxTabs = ["research", "comparison", "data_extraction"].includes(draft.category) ? 5 : 1;
     const spec = TaskSpecSchema.parse({
       id: z.string().uuid().parse(taskId), createdAt: now, rawUserPrompt: prompt, goal: draft.goal, category: draft.category,
       constraints: draft.constraints,
@@ -59,7 +60,7 @@ export class TaskCompiler {
       allowedTools,
       dataExposure: { containsPII: draft.containsPII, discloseToProvider: false, sensitiveFieldTypes: draft.sensitiveFieldTypes },
       ambiguities: draft.ambiguities, proposedPlan,
-      budgets: { maxSteps: 30, deadlineMs: 600000, maxTokens: 50000, maxTabs: 1, retryBudgetPerStep: 2 },
+      budgets: { maxSteps: 30, deadlineMs: 600000, maxTokens: 50000, maxTabs, retryBudgetPerStep: 2 },
     });
     return { spec, ...(result.usage ? { usage: result.usage } : {}) };
   }
