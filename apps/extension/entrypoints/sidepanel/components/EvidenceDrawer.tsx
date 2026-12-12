@@ -32,6 +32,7 @@ export function EvidenceDrawer({ ledger, report, quality, onClose }: Props) {
             <div><dt className="text-muted">Independent domains</dt><dd className="mt-1 font-semibold">{quality.independentDomainsCount}</dd></div>
             <div><dt className="text-muted">Conflicts detected</dt><dd className="mt-1 font-semibold">{quality.contradictionsDetectedCount}</dd></div>
             <div><dt className="text-muted">Blocked / partial</dt><dd className="mt-1 font-semibold">{quality.blockedOrPaywalledSourcesCount}</dd></div>
+            <div><dt className="text-muted">Oldest source</dt><dd className="mt-1 font-semibold">{quality.totalSourcesVisited === 0 ? "No sources" : quality.oldestSourceAgeDays < 1 ? "<1 day" : `${quality.oldestSourceAgeDays.toFixed(1)} days`}</dd></div>
           </dl>
         </section>}
         {report && <section className="rounded-xl border border-line bg-white p-4" aria-label="Grounded research report">
