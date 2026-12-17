@@ -1,10 +1,15 @@
 import { z } from "zod";
 
+export const DEFAULT_RESTRICTED_DOMAINS = ["chase.com", "bankofamerica.com", "accounts.google.com", "healthcare.gov"] as const;
+
 export const SettingsSchema = z.object({
   schemaVersion: z.literal(1),
   provider: z.enum(["openrouter", "openai", "anthropic"]),
   model: z.string().min(1).max(200),
   rememberKey: z.boolean(),
+  enableVisualPerception: z.boolean().default(false),
+  enableLocalOcrRedaction: z.boolean().default(true),
+  restrictedDomains: z.array(z.string().min(1).max(253)).max(100).default([...DEFAULT_RESTRICTED_DOMAINS]),
   apiKey: z.string().max(500),
   braveSearchApiKey: z.string().max(500).default(""),
   updatedAt: z.string().datetime(),

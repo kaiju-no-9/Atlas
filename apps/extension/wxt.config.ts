@@ -21,9 +21,10 @@ export default defineConfig({
     name: "Atlas Browser Agent",
     version: "0.1.0",
     description: "Grounded, verified browser automation under your control.",
-    permissions: ["activeTab", "storage", "tabs", "scripting", "alarms"],
+    permissions: ["activeTab", "storage", "tabs", "scripting", "alarms", "offscreen"],
     host_permissions: ["https://openrouter.ai/*"],
     optional_host_permissions: ["https://*/*"],
+    content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
     action: { default_title: "Open Atlas Side Panel" },
   },
 });

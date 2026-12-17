@@ -17,12 +17,17 @@ export interface AgentGateway {
   recover(): Promise<void>;
 }
 
+export interface VisualCaptureGateway {
+  captureRedactedPreview(): Promise<unknown>;
+}
+
 export class MessageRouter {
   private readonly storage: StorageRepository;
   private readonly tabs: TabManager;
   private readonly scripts: ScriptInjector;
   private readonly testProviderConnection?: (apiKey: string, model: string) => Promise<{ success: boolean; latencyMs: number; error?: string }>;
   private readonly agent?: AgentGateway;
+  private readonly visualCapture?: VisualCaptureGateway;
 
   constructor(
     storage: StorageRepository,
@@ -30,12 +35,14 @@ export class MessageRouter {
     scripts: ScriptInjector,
     testProviderConnection?: (apiKey: string, model: string) => Promise<{ success: boolean; latencyMs: number; error?: string }>,
     agent?: AgentGateway,
+    visualCapture?: VisualCaptureGateway,
   ) {
     this.storage = storage;
     this.tabs = tabs;
     this.scripts = scripts;
     this.testProviderConnection = testProviderConnection;
     this.agent = agent;
+    this.visualCapture = visualCapture;
   }
 
   async handle(rawMessage: unknown, sender: chrome.runtime.MessageSender): Promise<unknown> {
@@ -53,8 +60,14 @@ export class MessageRouter {
           rememberKey: settings.rememberKey,
           hasApiKey: settings.apiKey.length > 0,
           hasBraveSearchApiKey: settings.braveSearchApiKey.length > 0,
+          enableVisualPerception: settings.enableVisualPerception,
+          enableLocalOcrRedaction: settings.enableLocalOcrRedaction,
+          restrictedDomains: settings.restrictedDomains,
         };
       }
+      case "CAPTURE_REDACTED_PREVIEW":
+        if (!this.visualCapture) throw new Error("Local visual perception is unavailable.");
+        return this.visualCapture.captureRedactedPreview();
       case "TEST_PROVIDER_CONNECTION": {
         if (!this.testProviderConnection) throw new Error("Provider connection checks are unavailable.");
         if (message.provider !== "openrouter") throw new Error("This provider is not supported yet. Select OpenRouter.");

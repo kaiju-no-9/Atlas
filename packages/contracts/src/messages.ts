@@ -4,6 +4,7 @@ import { ToolCallEnvelopeSchema } from "./tools.ts";
 export const RuntimeMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("GET_ACTIVE_TAB") }),
   z.object({ type: z.literal("GET_SETTINGS") }),
+  z.object({ type: z.literal("CAPTURE_REDACTED_PREVIEW") }),
   z.object({
     type: z.literal("TEST_PROVIDER_CONNECTION"),
     provider: z.enum(["openrouter", "openai", "anthropic"]),
@@ -25,6 +26,8 @@ export const RuntimeMessageSchema = z.discriminatedUnion("type", [
       rememberKey: z.boolean(),
       clearKey: z.boolean(),
       clearBraveSearchKey: z.boolean().optional(),
+      enableVisualPerception: z.boolean().optional(),
+      enableLocalOcrRedaction: z.boolean().optional(),
     }),
   }),
   z.object({ type: z.literal("START_TASK"), goal: z.string().trim().min(1).max(2000) }),
