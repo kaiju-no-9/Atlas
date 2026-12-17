@@ -6,6 +6,7 @@ import { logger } from "../src/shared/logger";
 import { ensureRecoveryAlarm, RECOVERY_ALARM_NAME } from "../src/shared/recoveryAlarm";
 import { OpenRouterProvider } from "../src/agent/provider";
 import { AgentRuntime } from "../src/agent/AgentRuntime";
+import { ScreenshotCaptureService } from "../src/perception/screenshotCapture";
 
 export default defineBackground(() => {
   const storage = new StorageRepository();
@@ -19,7 +20,7 @@ export default defineBackground(() => {
   );
   const injector = new ScriptInjector();
   const agent = new AgentRuntime(storage, provider, injector);
-  const router = new MessageRouter(storage, new TabManager(), injector, (apiKey, model) => provider.testConnection(apiKey, model), agent);
+  const router = new MessageRouter(storage, new TabManager(), injector, (apiKey, model) => provider.testConnection(apiKey, model), agent, new ScreenshotCaptureService(storage));
 
   void storage.initialize().catch((error: unknown) => {
     logger.error("Storage initialization failed", { error: error instanceof Error ? error.message : "unknown" });

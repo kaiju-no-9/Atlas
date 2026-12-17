@@ -43,13 +43,16 @@ export class StorageRepository {
       provider: "openrouter",
       model: "openai/gpt-4o-mini",
       rememberKey: false,
+      enableVisualPerception: false,
+      enableLocalOcrRedaction: true,
+      restrictedDomains: ["chase.com", "bankofamerica.com", "accounts.google.com", "healthcare.gov"],
       apiKey: "",
       braveSearchApiKey: "",
       updatedAt: new Date().toISOString(),
     };
   }
 
-  async saveSettings(input: Omit<SettingsRecord, "schemaVersion" | "updatedAt" | "braveSearchApiKey"> & { braveSearchApiKey?: string; clearKey: boolean; clearBraveSearchKey?: boolean }): Promise<SettingsRecord> {
+  async saveSettings(input: Omit<SettingsRecord, "schemaVersion" | "updatedAt" | "braveSearchApiKey" | "enableVisualPerception" | "enableLocalOcrRedaction" | "restrictedDomains"> & { braveSearchApiKey?: string; enableVisualPerception?: boolean; enableLocalOcrRedaction?: boolean; restrictedDomains?: string[]; clearKey: boolean; clearBraveSearchKey?: boolean }): Promise<SettingsRecord> {
     await this.initialize();
     return this.writes.run(SETTINGS_KEY, async () => {
       const current = await this.getSettings();
@@ -57,6 +60,9 @@ export class StorageRepository {
         ...input,
         apiKey: input.clearKey ? "" : input.apiKey.trim() || current.apiKey,
         braveSearchApiKey: input.clearBraveSearchKey ? "" : input.braveSearchApiKey?.trim() || current.braveSearchApiKey,
+        enableVisualPerception: input.enableVisualPerception ?? current.enableVisualPerception,
+        enableLocalOcrRedaction: input.enableLocalOcrRedaction ?? current.enableLocalOcrRedaction,
+        restrictedDomains: input.restrictedDomains ?? current.restrictedDomains,
         schemaVersion: 1,
         updatedAt: new Date().toISOString(),
       });
